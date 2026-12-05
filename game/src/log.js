@@ -34,7 +34,7 @@ export function logJump(log, site, cost) {
 }
 
 export function logStorm(log) {
-  return addLog(log, 'ASH STORM ON ROUTE — HULL -8, O2 -6', LOG_KIND.warn);
+  return addLog(log, 'ASH STORM −8 HULL −6 O2', LOG_KIND.warn);
 }
 
 export function logDock(log, hullGain) {

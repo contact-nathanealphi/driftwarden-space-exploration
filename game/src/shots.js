@@ -178,7 +178,7 @@ function stageHollow(game) {
   logSample(game, siteNamed(game.world, 'CINDERMERE'));
   logSample(game, siteNamed(game.world, 'ASHFALL SPIRE'));
   logSample(game, hollow[0]);
-  addLog(game.log, 'ASH STORM — HULL −8 · O2 −6', LOG_KIND.warn);
+  addLog(game.log, 'ASH STORM −8 HULL −6 O2', LOG_KIND.warn);
   addLog(game.log, 'HOLLOW CORE SECURED — CACHE +18 FUEL', LOG_KIND.find);
   const back = cheapestReturn(game.world, core.id);
   game.warning = `RETURN BURN ${back} · RESERVE ${game.ship.fuel - back}`;

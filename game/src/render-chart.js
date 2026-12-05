@@ -376,8 +376,9 @@ function drawStorm(ctx, storm, t, staging, plates = []) {
 
 /**
  * Orbit parking spot for the ship beside its planet, in screen pixels:
- * inward from the planet, swung 38° around the orbit ring so the ship
- * never parks on top of a storm, a label plate or the return line.
+ * inward from the planet, swung 46° around the orbit ring so the ship
+ * never parks on top of a storm, a label plate or the return line, and
+ * its beacon ring stays clear of the neighbouring planets' discs.
  */
 function orbitSpot(ship, planetR) {
   const base = chartToScreen(ship.x, ship.y);
@@ -386,11 +387,11 @@ function orbitSpot(ship, planetR) {
   const d = Math.hypot(dx, dy) || 1;
   const ux = -dx / d;
   const uy = -dy / d;
-  const cosA = Math.cos(-0.66);
-  const sinA = Math.sin(-0.66);
+  const cosA = Math.cos(-0.8);
+  const sinA = Math.sin(-0.8);
   const rx = ux * cosA - uy * sinA;
   const ry = ux * sinA + uy * cosA;
-  const offset = planetR + 44;
+  const offset = planetR + 74;
   return { x: base.x + rx * offset, y: base.y + ry * offset, offset, base };
 }
 
@@ -408,11 +409,11 @@ export function drawShip(ctx, ship, t, staging, scale = 1, planetR = null) {
     x = spot.x;
     y = spot.y;
   }
-  const beacon = ctx.createRadialGradient(x, y, 1, x, y, 32 * scale);
+  const beacon = ctx.createRadialGradient(x, y, 1, x, y, 25 * scale);
   beacon.addColorStop(0, 'rgba(94, 234, 212, 0.32)');
   beacon.addColorStop(1, 'rgba(94, 234, 212, 0)');
   ctx.fillStyle = beacon;
-  ctx.fillRect(x - 32 * scale, y - 32 * scale, 64 * scale, 64 * scale);
+  ctx.fillRect(x - 25 * scale, y - 25 * scale, 50 * scale, 50 * scale);
   // Curved drift trail: a fading ribbon through the flown path.
   if (ship.trail.length > 1) {
     const pts = ship.trail.map((dot) => ({ ...chartToScreen(dot.x, dot.y), a: dot.a }));
@@ -839,7 +840,7 @@ export function drawChart(ctx, game) {
   for (const job of labelJobs) drawSiteLabel(ctx, job.site, job.x, job.y, job.r, job.state);
   drawStreaks(ctx, ship, t);
   const shipSite = world.sites.find((s) => s.id === ship.siteId);
-  drawShip(ctx, ship, t, staging, ship.jump ? 2.2 : 1.9, shipSite ? planetRadius(shipSite) : null);
+  drawShip(ctx, ship, t, staging, ship.jump ? 2.2 : 1.95, shipSite ? planetRadius(shipSite) : null);
   ctx.restore();
   if (game.shake > 0) {
     ctx.fillStyle = 'rgba(251, 113, 133, 0.06)';
