@@ -154,7 +154,7 @@ function drawRingLabels(ctx, world) {
 const TYPE_COLORS = {
   ROCKY: { hi: '#e8a06a', mid: '#b96a3f', lo: '#5e3220', accent: '#7c4526' },
   ICE: { hi: '#eafcff', mid: '#9fdcf2', lo: '#3d7ea6', accent: '#ffffff' },
-  GAS: { hi: '#ffe9b8', mid: '#e8b96a', lo: '#9a6a30', accent: '#c98f45' },
+  GAS: { hi: '#d9f6ff', mid: '#7c6fd0', lo: '#352a6e', accent: '#5eead4' },
   RUIN: { hi: '#cfc4f2', mid: '#8d7fc4', lo: '#463a75', accent: '#e8e2ff' },
   CORE: { hi: '#ffd9a0', mid: '#fb7185', lo: '#7e1d4e', accent: '#ffe9b8' },
 };
@@ -185,10 +185,15 @@ export function drawPlanet(ctx, site, sx, sy, r, t) {
     let y = -r;
     detail.bands.forEach((w, i) => {
       const h = w * r * 2.4;
-      ctx.fillStyle = i % 2 ? 'rgba(154, 106, 48, 0.45)' : 'rgba(255, 233, 184, 0.35)';
+      ctx.fillStyle = i % 2 ? 'rgba(53, 42, 110, 0.5)' : 'rgba(94, 234, 212, 0.28)';
       ctx.fillRect(-r, y, r * 2, h);
       y += h;
     });
+    // One bright storm oval so a gas giant never reads as a rocky world.
+    ctx.fillStyle = 'rgba(217, 246, 255, 0.55)';
+    ctx.beginPath();
+    ctx.ellipse(r * 0.28, r * 0.18, r * 0.3, r * 0.15, -0.2, 0, Math.PI * 2);
+    ctx.fill();
   } else if (site.type === TYPE_ICE) {
     ctx.fillStyle = 'rgba(255,255,255,0.85)';
     ctx.beginPath();
@@ -202,6 +207,12 @@ export function drawPlanet(ctx, site, sx, sy, r, t) {
       ctx.lineTo(Math.cos(a + 0.3) * r * 0.85, Math.sin(a + 0.3) * r * 0.85);
       ctx.stroke();
     }
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    for (const a of detail.cracks) {
+      ctx.beginPath();
+      ctx.arc(Math.cos(a + 0.7) * r * 0.55, Math.sin(a + 0.7) * r * 0.55, Math.max(1, r * 0.05), 0, Math.PI * 2);
+      ctx.fill();
+    }
   } else if (site.type === TYPE_CORE) {
     const corePulse = 0.5 + 0.12 * Math.sin(t * 2.4);
     const coreG = ctx.createRadialGradient(0, 0, 0, 0, 0, r * corePulse);
@@ -213,16 +224,22 @@ export function drawPlanet(ctx, site, sx, sy, r, t) {
     ctx.arc(0, 0, r * corePulse, 0, Math.PI * 2);
     ctx.fill();
   } else {
+    // Mesa strata across rocky and ruin worlds: two lit bands the
+    // craters then punch through, so the disc reads as terrain.
+    ctx.fillStyle = 'rgba(255, 220, 180, 0.16)';
+    ctx.fillRect(-r, -r * 0.34, r * 2, r * 0.16);
+    ctx.fillStyle = 'rgba(0,0,0,0.18)';
+    ctx.fillRect(-r, r * 0.3, r * 2, r * 0.14);
     for (const crater of detail.craters) {
       const cx = Math.cos(crater.a + detail.spin) * crater.d * r;
       const cy = Math.sin(crater.a + detail.spin) * crater.d * r;
       ctx.beginPath();
       ctx.arc(cx, cy, crater.r * r, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(0,0,0,0.22)';
+      ctx.fillStyle = 'rgba(0,0,0,0.3)';
       ctx.fill();
       ctx.beginPath();
       ctx.arc(cx - crater.r * r * 0.3, cy - crater.r * r * 0.3, crater.r * r * 0.8, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(255,255,255,0.13)';
+      ctx.fillStyle = 'rgba(255,255,255,0.16)';
       ctx.fill();
     }
     if (site.type === TYPE_RUIN) {
@@ -262,6 +279,16 @@ export function drawPlanet(ctx, site, sx, sy, r, t) {
       for (let i = 0; i < 9; i += 1) {
         const a = rng.range(0, Math.PI * 2);
         ctx.fillRect(Math.cos(a) * r * 1.55 - 1, Math.sin(a) * r * 0.42 - 1, 2.6, 2.6);
+      }
+      // Standing pillar ticks around the disc: a ruin reads at a glance.
+      ctx.fillStyle = 'rgba(232, 226, 255, 0.85)';
+      for (let i = 0; i < 8; i += 1) {
+        const a = (i / 8) * Math.PI * 2 + detail.spin;
+        ctx.save();
+        ctx.translate(Math.cos(a) * r * 1.14, Math.sin(a) * r * 1.14);
+        ctx.rotate(a + Math.PI / 2);
+        ctx.fillRect(-1.1, -3.4, 2.2, 6.8);
+        ctx.restore();
       }
     }
     ctx.restore();

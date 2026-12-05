@@ -10,11 +10,13 @@ import {
 import { beginScan, collectNode, createSurface, nodeAt, updateSurface } from './scan.js';
 import { addLog, createLog, LOG_KIND } from './log.js';
 import { createSky, drawChart, drawShip } from './render-chart.js';
+import { drawFlight } from './render-flight.js';
 import { drawSurface } from './render-surface.js';
 import {
-  drawEndScreen, drawHelp, drawLogPanel, drawSiteCard, drawSurfaceCard,
-  drawTitle, drawTopBar, drawWarning,
+  drawEndScreen, drawFlightCard, drawHelp, drawLogPanel, drawRefitPanel,
+  drawSiteCard, drawSurfaceCard, drawTitle, drawTopBar, drawWarning,
 } from './hud.js';
+import { buyRefit } from './refit.js';
 import { ACTION, createInput, directionalSelect, nodeAtScreen } from './input.js';
 import { createAudio } from './audio.js';
 import { stageShot } from './shots.js';
@@ -66,6 +68,7 @@ function publishState() {
   window.__game = {
     screen: game.screen,
     fuel: ship.fuel,
+    maxFuel: ship.maxFuel,
     hull: Math.round(ship.hull),
     o2: Math.round(ship.o2),
     samples: ship.samples,
@@ -73,6 +76,9 @@ function publishState() {
     siteId: ship.siteId,
     selectedId: game.selectedId,
     jumps: ship.jumps,
+    credits: ship.credits,
+    sol: ship.sol,
+    refits: { ...ship.refits },
     logLength: game.log.entries.length,
     coreReturn: cheapestReturn(game.world, game.world.coreId),
     sites: game.world.sites.map((s) => ({
@@ -131,6 +137,7 @@ function tryJump(toId) {
   }
   const started = startJump(game.world, ship, game.log, toId, game.t);
   if (started) {
+    game.screen = 'flight';
     audio.thrustStart();
     const dest = siteById(game.world, toId);
     if (dest && dest.ring === 'HOLLOW') {
@@ -142,6 +149,19 @@ function tryJump(toId) {
   } else {
     audio.denied();
     game.shake = 0.25;
+  }
+}
+
+/** Buy a HOME refit by key or click; only while docked at HOME. */
+function tryRefit(id) {
+  const ship = game.ship;
+  if (game.screen !== 'chart' || ship.siteId !== HOME_ID || ship.jump) return;
+  const mark = buyRefit(ship, game.log, id);
+  if (mark > 0) {
+    audio.dockClunk();
+    announce(`Refit fitted: ${id} mark ${mark}.`);
+  } else {
+    audio.denied();
   }
 }
 
@@ -175,6 +195,7 @@ function collectSurfaceNode(node) {
     checkEnd();
   } else if (result === 'data') {
     audio.click();
+    announce('Data shard recovered. Credits earned.');
   }
 }
 
@@ -182,6 +203,7 @@ function onArrival() {
   const ship = game.ship;
   audio.thrustStop();
   game.warning = null;
+  game.screen = 'chart';
   if (ship.siteId === HOME_ID) {
     tryDock();
     return;
@@ -196,7 +218,7 @@ function update(dt) {
   game.elapsed += dt;
   if (game.shake > 0) game.shake = Math.max(0, game.shake - dt);
   const ship = game.ship;
-  if (game.screen === 'chart' || game.screen === 'title') {
+  if (game.screen === 'chart' || game.screen === 'flight' || game.screen === 'title') {
     const event = updateJump(game.world, ship, game.log, dt);
     if (event === 'storm') {
       game.shake = 0.5;
@@ -204,8 +226,8 @@ function update(dt) {
     } else if (event === 'arrived') {
       onArrival();
     }
-    updateVitals(ship, dt, game.screen === 'chart');
-    if (game.screen === 'chart' && ship.hull <= 0) checkEnd();
+    updateVitals(ship, dt, game.screen === 'chart' || game.screen === 'flight');
+    if ((game.screen === 'chart' || game.screen === 'flight') && ship.hull <= 0) checkEnd();
   } else if (game.screen === 'surface' && game.surface) {
     const site = siteById(game.world, game.surface.siteId);
     updateSurface(game.surface, site, dt, collectSurfaceNode);
@@ -223,11 +245,20 @@ function render() {
     drawTopBar(ctx, game);
     drawLogPanel(ctx, game);
     drawSurfaceCard(ctx, game);
+  } else if (game.screen === 'flight') {
+    drawFlight(ctx, game);
+    drawTopBar(ctx, game);
+    drawLogPanel(ctx, game);
+    drawFlightCard(ctx, game);
+    if (game.warning) drawWarning(ctx, game.warning);
   } else {
     drawChart(ctx, game);
     drawTopBar(ctx, game);
     drawLogPanel(ctx, game);
     drawSiteCard(ctx, game);
+    if (game.screen === 'chart' && game.ship.siteId === HOME_ID && !game.ship.jump) {
+      drawRefitPanel(ctx, game);
+    }
     if (game.warning) drawWarning(ctx, game.warning);
   }
   ctx.restore();
@@ -291,13 +322,16 @@ function handleAction(action) {
     }
     return;
   }
+  if (game.screen === 'flight') return;
   // Chart actions.
   if (action === ACTION.jump) tryJump(game.selectedId);
   else if (action === ACTION.scan) enterSurface();
   else if (action === ACTION.dock) {
     if (game.ship.siteId === HOME_ID) tryDock();
     else tryJump(HOME_ID);
-  }
+  } else if (action === ACTION.refitTank) tryRefit('tank');
+  else if (action === ACTION.refitPlating) tryRefit('plating');
+  else if (action === ACTION.refitScanner) tryRefit('scanner');
 }
 
 function handleClick(point) {
@@ -338,6 +372,7 @@ function handleClick(point) {
       if (button.id === 'jump') tryJump(game.selectedId);
       else if (button.id === 'scan') enterSurface();
       else if (button.id === 'dock') tryDock();
+      else if (button.id.startsWith('refit-')) tryRefit(button.id.slice('refit-'.length));
       return;
     }
   }

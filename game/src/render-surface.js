@@ -59,8 +59,20 @@ function drawSurfaceSky(ctx, game, site) {
   ctx.lineWidth = 3;
   ctx.stroke();
   ctx.restore();
-  // Two moons, both clear of the header bar and the banner band.
-  for (const [mx, my, mr] of [[215, 175, 17], [305, 150, 9]]) {
+  // A thin shooting-star streak high in the sky, frozen for staging.
+  ctx.strokeStyle = 'rgba(220, 240, 255, 0.55)';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(560, 96);
+  ctx.lineTo(626, 118);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(220, 240, 255, 0.2)';
+  ctx.beginPath();
+  ctx.moveTo(548, 92);
+  ctx.lineTo(626, 118);
+  ctx.stroke();
+  // Three moons, all clear of the header bar and the banner band.
+  for (const [mx, my, mr] of [[215, 175, 17], [305, 150, 9], [700, 118, 6]]) {
     ctx.beginPath();
     ctx.arc(mx, my, mr, 0, Math.PI * 2);
     ctx.fillStyle = 'rgba(215, 232, 250, 0.85)';
@@ -98,6 +110,26 @@ function drawTerrain(ctx, site, surface) {
   ctx.closePath();
   ctx.fillStyle = 'rgba(10, 8, 24, 0.55)';
   ctx.fill();
+  // Mid ridge between far silhouette and landing ground, with a lit
+  // crest so the surface reads as layered country, not one flat line.
+  ctx.beginPath();
+  ctx.moveTo(0, VIEW_H);
+  for (let x = 0; x <= VIEW_W; x += 16) {
+    ctx.lineTo(x, terrainHeight(site, x + 260) - 30);
+  }
+  ctx.lineTo(VIEW_W, VIEW_H);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(22, 16, 44, 0.72)';
+  ctx.fill();
+  ctx.beginPath();
+  for (let x = 0; x <= VIEW_W; x += 16) {
+    const y = terrainHeight(site, x + 260) - 30;
+    if (x === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.strokeStyle = 'rgba(190, 215, 255, 0.3)';
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
   // Main ground.
   const g = ctx.createLinearGradient(0, SURFACE.horizonY, 0, VIEW_H);
   g.addColorStop(0, hi);
@@ -263,6 +295,91 @@ function drawTerrain(ctx, site, surface) {
       ctx.fill();
     }
   }
+  drawSurfaceProps(ctx, site, surface);
+}
+
+/**
+ * Type props standing on the regolith — ice crystals, ruin pillars,
+ * gas vents, boulders, core shards. Sixteen seeded props, kept clear
+ * of the rover and both nodes so nothing a player must click is hidden.
+ */
+function drawSurfaceProps(ctx, site, surface) {
+  const rng = createRng(site.seed ^ 0x9a41);
+  const blocked = [
+    [SURFACE.roverX - 110, SURFACE.roverX + 110],
+    ...surface.nodes.map((n) => [n.x - 52, n.x + 52]),
+  ];
+  const clear = (x) => blocked.every(([a, b]) => x < a || x > b);
+  let placed = 0;
+  for (let i = 0; i < 60 && placed < 16; i += 1) {
+    const x = rng.range(24, 950);
+    if (!clear(x)) continue;
+    placed += 1;
+    const y = terrainHeight(site, x);
+    const h = rng.range(18, 40);
+    const w = rng.range(7, 13);
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    ctx.beginPath();
+    ctx.ellipse(x + 3, y + 3, w * 1.1, 3.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    if (site.type === TYPE_ICE) {
+      ctx.fillStyle = 'rgba(165, 243, 252, 0.85)';
+      ctx.beginPath();
+      ctx.moveTo(x - w / 2, y);
+      ctx.lineTo(x, y - h);
+      ctx.lineTo(x + w / 2, y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.75)';
+      ctx.beginPath();
+      ctx.moveTo(x - w / 4, y);
+      ctx.lineTo(x, y - h);
+      ctx.lineTo(x + w / 6, y);
+      ctx.closePath();
+      ctx.fill();
+    } else if (site.type === TYPE_GAS) {
+      ctx.fillStyle = 'rgba(20, 14, 44, 0.92)';
+      ctx.beginPath();
+      ctx.moveTo(x - w, y);
+      ctx.lineTo(x - w * 0.3, y - h * 0.5);
+      ctx.lineTo(x + w * 0.3, y - h * 0.5);
+      ctx.lineTo(x + w, y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = 'rgba(94, 234, 212, 0.5)';
+      for (let k = 0; k < 3; k += 1) {
+        ctx.beginPath();
+        ctx.arc(x + rng.range(-3, 3), y - h * 0.5 - 6 - k * 8, 2.4 - k * 0.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (site.type === TYPE_RUIN || site.type === TYPE_CORE) {
+      ctx.fillStyle = 'rgba(24, 16, 52, 0.95)';
+      ctx.fillRect(x - w / 2, y - h, w, h);
+      ctx.strokeStyle = site.type === TYPE_CORE ? 'rgba(251, 113, 133, 0.55)' : 'rgba(192, 132, 252, 0.55)';
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(x - w / 2, y - h, w, h);
+      ctx.fillStyle = 'rgba(232, 226, 255, 0.95)';
+      ctx.font = `700 11px ${FONT_MONO}`;
+      ctx.textAlign = 'center';
+      ctx.fillText('◇', x, y - h + 14);
+    } else {
+      ctx.fillStyle = 'rgba(28, 20, 34, 0.95)';
+      ctx.beginPath();
+      ctx.moveTo(x - w, y);
+      ctx.lineTo(x - w * 0.3, y - h);
+      ctx.lineTo(x + w * 0.6, y - h * 0.7);
+      ctx.lineTo(x + w, y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 220, 180, 0.35)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(x - w, y);
+      ctx.lineTo(x - w * 0.3, y - h);
+      ctx.lineTo(x + w * 0.6, y - h * 0.7);
+      ctx.stroke();
+    }
+  }
 }
 
 /** The rover: six wheels, a sample arm, and the scanning mast. */
@@ -276,6 +393,16 @@ function drawRover(ctx, site, surface, t, staging) {
   ctx.beginPath();
   ctx.ellipse(x, groundY + 7, 30 + drop * 34, 5 + drop * 4.5, 0, 0, Math.PI * 2);
   ctx.fill();
+  // Track marks trailing behind the wheels, pressed into the regolith.
+  if (drop >= 1) {
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    for (let i = 0; i < 7; i += 1) {
+      const tx = x - 70 - i * 16;
+      ctx.beginPath();
+      ctx.ellipse(tx, terrainHeight(site, tx) + 5, 6, 2.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
   const y = groundY + 4 - 19.5 * RS - (1 - drop) * 90;
   ctx.save();
   ctx.translate(x, y);
@@ -289,7 +416,7 @@ function drawRover(ctx, site, surface, t, staging) {
     ctx.closePath();
     ctx.fill();
   }
-  // Wheels.
+  // Wheels with hubs and spokes, so they read as rolling hardware.
   ctx.fillStyle = '#1c2733';
   for (const wx of [-26, -9, 9, 26]) {
     ctx.beginPath();
@@ -298,8 +425,22 @@ function drawRover(ctx, site, surface, t, staging) {
     ctx.strokeStyle = '#9db8d6';
     ctx.lineWidth = 1.6;
     ctx.stroke();
+    ctx.strokeStyle = 'rgba(157, 184, 214, 0.75)';
+    ctx.lineWidth = 1;
+    for (let s = 0; s < 3; s += 1) {
+      const a = (s / 3) * Math.PI * 2 + 0.5;
+      ctx.beginPath();
+      ctx.moveTo(wx, 12);
+      ctx.lineTo(wx + Math.cos(a) * 6.4, 12 + Math.sin(a) * 6.4);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#d7ecff';
+    ctx.beginPath();
+    ctx.arc(wx, 12, 1.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#1c2733';
   }
-  // Chassis + deck.
+  // Chassis + deck with panel seams and sample canisters on top.
   const bodyG = ctx.createLinearGradient(-34, -16, 34, 8);
   bodyG.addColorStop(0, '#b9d6ee');
   bodyG.addColorStop(1, '#6f93b5');
@@ -307,8 +448,32 @@ function drawRover(ctx, site, surface, t, staging) {
   ctx.fillRect(-34, -12, 68, 16);
   ctx.fillStyle = PALETTE.amber;
   ctx.fillRect(-34, -12, 68, 3);
+  ctx.strokeStyle = 'rgba(20, 34, 52, 0.55)';
+  ctx.lineWidth = 1;
+  for (const px of [-18, -2, 14]) {
+    ctx.beginPath();
+    ctx.moveTo(px, -9);
+    ctx.lineTo(px, 3);
+    ctx.stroke();
+  }
   ctx.fillStyle = '#2b4258';
   ctx.fillRect(-20, -24, 26, 12);
+  const sampleNode = surface.nodes.find((n) => n.kind === 'sample');
+  for (let i = 0; i < 3; i += 1) {
+    const cx = -14 + i * 9;
+    ctx.save();
+    ctx.translate(cx, -18);
+    ctx.rotate(Math.PI / 4);
+    if (sampleNode && sampleNode.collected && i === 0) {
+      ctx.fillStyle = PALETTE.amber;
+      ctx.fillRect(-3, -3, 6, 6);
+    } else {
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.55)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(-3, -3, 6, 6);
+    }
+    ctx.restore();
+  }
   // Mast + scan head.
   ctx.strokeStyle = '#d7ecff';
   ctx.lineWidth = 2.4;
@@ -322,7 +487,7 @@ function drawRover(ctx, site, surface, t, staging) {
   ctx.beginPath();
   ctx.arc(16, -47.5, 3, 0, Math.PI * 2);
   ctx.fill();
-  // Sample arm reaching down to the regolith, claw open at the ground.
+  // Sample arm reaching down to the regolith, jointed, claw at the ground.
   ctx.strokeStyle = '#d7ecff';
   ctx.lineWidth = 2.4;
   ctx.beginPath();
@@ -330,6 +495,17 @@ function drawRover(ctx, site, surface, t, staging) {
   ctx.lineTo(46, 4);
   ctx.lineTo(53, 17.5);
   ctx.stroke();
+  ctx.fillStyle = '#d7ecff';
+  for (const [jx, jy] of [[30, -6], [46, 4]]) {
+    ctx.beginPath();
+    ctx.arc(jx, jy, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Camera glint on the mast head.
+  ctx.fillStyle = 'rgba(255,255,255,0.9)';
+  ctx.beginPath();
+  ctx.arc(14.8, -48.7, 1.1, 0, Math.PI * 2);
+  ctx.fill();
   ctx.beginPath();
   ctx.moveTo(53, 17.5);
   ctx.lineTo(49, 20.5);

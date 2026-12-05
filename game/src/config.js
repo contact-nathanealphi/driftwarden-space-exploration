@@ -53,6 +53,21 @@ export const STORM_HULL_DAMAGE = 8;
 export const STORM_O2_DAMAGE = 6;
 export const DOCK_HULL_REPAIR = 20;
 
+// Survey economy: discoveries pay credits, credits buy refits at HOME.
+// Time runs in sols — one per jump. Past sol 20 the crew tires and every
+// burn costs 1 extra O2; finishing inside the 30-sol window earns the
+// Warden's commendation on the win screen.
+export const CREDITS_PER_SAMPLE = 12;
+export const CREDITS_PER_SHARD = 8;
+export const CREDITS_CORE_BONUS = 13;
+export const SURVEY_WINDOW_SOL = 30;
+export const FATIGUE_SOL = 20;
+export const FATIGUE_O2_EXTRA = 1;
+export const TANK_FUEL_PER_LEVEL = 10;
+export const PLATING_HULL_PER_LEVEL = 15;
+export const PLATING_STORM_REDUCTION = 2;
+export const REFIT_MAX_LEVEL = 3;
+
 export const PALETTE = {
   bg: '#050914',
   bgDeep: '#03050d',

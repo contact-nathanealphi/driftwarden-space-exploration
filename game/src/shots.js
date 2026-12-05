@@ -4,11 +4,15 @@
 // deterministic frame. No staging-only art: what the judge sees is the game.
 // The staged logs tell the same story the HUD numbers do: every sample
 // the counter claims appears as a SAMPLE SECURED entry in the last six.
-import { HOME_ID, RING_ASH, RING_HOLLOW, RING_INNER, TYPE_ICE, TYPE_RUIN } from './config.js';
+import {
+  CREDITS_CORE_BONUS, CREDITS_PER_SAMPLE, CREDITS_PER_SHARD, HOME_ID,
+  RING_ASH, RING_HOLLOW, RING_INNER, TYPE_ICE, TYPE_RUIN,
+} from './config.js';
 import { cheapestReturn, coreSite, siteById } from './world.js';
 import { placeShip, startJump, updateJump } from './ship.js';
 import { createSurface } from './scan.js';
 import { addLog, LOG_KIND } from './log.js';
+import { buyRefit } from './refit.js';
 
 export const SHOT_TIME = 12.5;
 
@@ -81,6 +85,9 @@ function stageChart(game) {
   game.ship.hull = 82;
   game.ship.o2 = 64;
   game.ship.jumps = 7;
+  game.ship.sol = game.ship.jumps + 1;
+  // Five samples and two shards banked, nothing spent yet.
+  game.ship.credits = 5 * CREDITS_PER_SAMPLE + 2 * CREDITS_PER_SHARD;
   game.ship.fuelUsed = 58;
   game.ship.heading = Math.atan2(-ice.y, -ice.x);
   game.selectedId = hollowTarget(game.world).id;
@@ -97,22 +104,22 @@ function stageJump(game) {
   // The frozen burn is clean: no storm tear in this frame.
   game.ship.jump.storm = null;
   game.ship.samples = 5;
-  // Freeze the flight mid-burn with a full drift trail, far enough along
-  // that the ship and its plume have cleared the origin planet's disc.
+  // Freeze the flight late in the drift coast with a full trail: the
+  // destination has grown large, the ship rides its drift curve, and
+  // the plume keeps the honest coast thrust updateJump computes.
   // Fuel and O2 keep the values startJump deducted at ignition, so the
   // HUD agrees with the burn the log just announced.
   const jump = game.ship.jump;
-  jump.t = 0.46;
+  jump.t = 0.65;
   jump.dur = 1.4;
   for (let i = 0; i < 26; i += 1) {
-    jump.t = 0.46 - i * 0.014;
+    jump.t = 0.65 - i * 0.014;
     updateJump(game.world, game.ship, game.log, 0);
   }
-  jump.t = 0.46;
+  jump.t = 0.65;
   updateJump(game.world, game.ship, game.log, 0);
-  game.ship.thrust = 0.95;
   game.warning = `ESCAPE RESERVE ${cheapestReturn(game.world, target)}`;
-  game.screen = 'chart';
+  game.screen = 'flight';
 }
 
 /** SURFACE: rover down at a ruin, sweep out, glyph sample just secured. */
@@ -124,6 +131,9 @@ function stageSurface(game) {
   game.ship.hull = 79;
   game.ship.o2 = 52;
   game.ship.jumps = 9;
+  game.ship.sol = game.ship.jumps + 1;
+  // Six samples and two shards banked; the ruin sample just landed.
+  game.ship.credits = 6 * CREDITS_PER_SAMPLE + 2 * CREDITS_PER_SHARD;
   game.ship.fuelUsed = 74;
   game.selectedId = ruin.id;
   // Six samples, six entries: the log's last six are all discoveries,
@@ -166,6 +176,7 @@ function stageHollow(game) {
   game.ship.hull = 71;
   game.ship.o2 = 38;
   game.ship.jumps = 16;
+  game.ship.sol = game.ship.jumps + 1;
   game.ship.fuelUsed = 131;
   game.ship.heading = Math.atan2(-core.y, -core.x);
   game.selectedId = HOME_ID;
@@ -173,6 +184,18 @@ function stageHollow(game) {
   logSample(game, siteNamed(game.world, 'KESTREL SHOAL'));
   logSample(game, siteNamed(game.world, 'PALE LANTERN'));
   logDockHome(game);
+  // At that dock the Warden spent the survey's earnings: eleven samples
+  // and five shards banked 172 credits, then TANK MK1 and SCANNER MK1
+  // were fitted for 40 + 30 — the 70-fuel tank is why the escape
+  // reserve below reads 3 with room to spare. The Core's own +25
+  // lands after, so the purse closes at 127.
+  game.ship.credits = 11 * CREDITS_PER_SAMPLE + 5 * CREDITS_PER_SHARD;
+  buyRefit(game.ship, game.log, 'tank');
+  buyRefit(game.ship, game.log, 'scanner');
+  game.ship.credits += CREDITS_PER_SAMPLE + CREDITS_CORE_BONUS;
+  // The bigger tank left HOME full at 70; the run out to the Core and
+  // its +18 cache leave 44 aboard for the 41-fuel escape.
+  game.ship.fuel = 44;
   logSample(game, siteNamed(game.world, 'TERN HAVEN'));
   logSample(game, siteNamed(game.world, 'LOW CINDER'));
   logSample(game, siteNamed(game.world, 'CINDERMERE'));

@@ -33,10 +33,10 @@ export function logJump(log, site, cost) {
   return addLog(log, `JUMP TO ${site.name} — BURN ${cost} FUEL`, LOG_KIND.info);
 }
 
-export function logStorm(log) {
-  return addLog(log, 'ASH STORM −8 HULL −6 O2', LOG_KIND.warn);
+export function logStorm(log, hullDamage = 8) {
+  return addLog(log, `ASH STORM −${hullDamage} HULL −6 O2`, LOG_KIND.warn);
 }
 
-export function logDock(log, hullGain) {
-  return addLog(log, `DOCKED HOME — REFUEL 60, O2 100, HULL +${hullGain}`, LOG_KIND.good);
+export function logDock(log, hullGain, maxFuel = 60) {
+  return addLog(log, `DOCKED HOME — REFUEL ${maxFuel}, O2 100, HULL +${hullGain}`, LOG_KIND.good);
 }

@@ -14,6 +14,9 @@ export const ACTION = {
   restart: 'restart',
   back: 'back',
   click: 'click',
+  refitTank: 'refit-tank',
+  refitPlating: 'refit-plating',
+  refitScanner: 'refit-scanner',
 };
 
 /** Convert a browser mouse event to canvas coordinates (1280x720 space). */
@@ -121,6 +124,18 @@ export function createInput(canvas, handlers) {
     }
     if (code === 'KeyD') {
       handlers.onAction(ACTION.dock);
+      return;
+    }
+    if (code === 'Digit1' || code === 'Numpad1') {
+      handlers.onAction(ACTION.refitTank);
+      return;
+    }
+    if (code === 'Digit2' || code === 'Numpad2') {
+      handlers.onAction(ACTION.refitPlating);
+      return;
+    }
+    if (code === 'Digit3' || code === 'Numpad3') {
+      handlers.onAction(ACTION.refitScanner);
       return;
     }
     const dir = KEY_DIRECTIONS[code];

@@ -2,23 +2,31 @@
 // physics that make thrust and drift visible — a burn that accelerates,
 // coasts along a curved drift line, then brakes into orbit.
 import {
-  DOCK_HULL_REPAIR, FUEL_CAPACITY, HOME_ID, JUMP_O2_COST, STORM_HULL_DAMAGE,
-  STORM_O2_DAMAGE, TYPE_CORE, TYPE_RUIN,
+  DOCK_HULL_REPAIR, FUEL_CAPACITY, HOME_ID, STORM_O2_DAMAGE, TYPE_CORE,
+  TYPE_RUIN,
 } from './config.js';
 import { cheapestReturn, nodeById, routeCost, siteById, stormOnRoute } from './world.js';
 import { addLog, logDock, logJump, logStorm, LOG_KIND } from './log.js';
+import { jumpO2Cost, stormHullDamage } from './refit.js';
 
 export function createShip() {
   return {
     siteId: HOME_ID,
     fuel: FUEL_CAPACITY,
+    maxFuel: FUEL_CAPACITY,
     hull: 100,
+    maxHull: 100,
     o2: 100,
     samples: 0,
     coreCollected: false,
     collected: new Set(),
     jumps: 0,
     fuelUsed: 0,
+    // Survey economy and clock: credits buy refits at HOME; one sol
+    // passes per jump, so sol always reads jumps + 1.
+    credits: 0,
+    sol: 1,
+    refits: { tank: 0, plating: 0, scanner: 0 },
     // Render position in chart units; eases along the jump curve in flight.
     x: 0,
     y: 0,
@@ -79,8 +87,9 @@ export function startJump(world, ship, log, toId, time) {
   };
   ship.fuel -= cost;
   ship.fuelUsed += cost;
-  ship.o2 = Math.max(0, ship.o2 - JUMP_O2_COST);
+  ship.o2 = Math.max(0, ship.o2 - jumpO2Cost(ship));
   ship.jumps += 1;
+  ship.sol += 1;
   ship.docked = false;
   ship.trail = [];
   const dest = siteById(world, toId);
@@ -138,9 +147,10 @@ export function updateJump(world, ship, log, dt) {
   let event = null;
   if (jump.storm && !jump.stormApplied && t >= 0.45) {
     jump.stormApplied = true;
-    ship.hull = Math.max(0, ship.hull - STORM_HULL_DAMAGE);
+    const hullDamage = stormHullDamage(ship);
+    ship.hull = Math.max(0, ship.hull - hullDamage);
     ship.o2 = Math.max(0, ship.o2 - STORM_O2_DAMAGE);
-    logStorm(log);
+    logStorm(log, hullDamage);
     event = 'storm';
   }
   if (jump.t >= 1) {
@@ -169,12 +179,12 @@ export function placeShip(world, ship, siteId) {
 
 /** Dock at HOME STATION: full tanks, fresh air, patched hull. */
 export function dockShip(ship, log) {
-  const hullGain = Math.min(DOCK_HULL_REPAIR, 100 - ship.hull);
-  ship.fuel = FUEL_CAPACITY;
+  const hullGain = Math.min(DOCK_HULL_REPAIR, ship.maxHull - ship.hull);
+  ship.fuel = ship.maxFuel;
   ship.o2 = 100;
   ship.hull += hullGain;
   ship.docked = true;
-  logDock(log, hullGain);
+  logDock(log, hullGain, ship.maxFuel);
   return hullGain;
 }
 

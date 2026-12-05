@@ -3,8 +3,9 @@
 // — banner, chime, log entry, and the site type's gift (oxygen, fuel cache,
 // or the Hollow Core itself).
 import {
-  CORE_FUEL_CACHE, FUEL_CAPACITY, ICE_O2_GAIN, RUIN_FUEL_CACHE, SCAN_O2_COST,
-  TYPE_CORE, TYPE_ICE, TYPE_RUIN, VIEW_H, VIEW_W,
+  CORE_FUEL_CACHE, CREDITS_CORE_BONUS, CREDITS_PER_SAMPLE, CREDITS_PER_SHARD,
+  ICE_O2_GAIN, RUIN_FUEL_CACHE, SCAN_O2_COST, TYPE_CORE, TYPE_ICE, TYPE_RUIN,
+  VIEW_H, VIEW_W,
 } from './config.js';
 import { createRng } from './random.js';
 import { addLog, logSampleSecured, LOG_KIND } from './log.js';
@@ -73,12 +74,20 @@ function makeRocks(site) {
   return rocks;
 }
 
-/** Entering the surface costs oxygen; the sweep then expands on its own. */
+/**
+ * Entering the surface costs oxygen; the sweep then expands on its own.
+ * A fitted scanner refit marks the data shard the moment the rover
+ * lands — the sample still waits for the sweep to wash over it.
+ */
 export function beginScan(ship, surface) {
   ship.o2 = Math.max(0, ship.o2 - SCAN_O2_COST);
   surface.sweepR = 0;
   surface.sweepPass = 1;
   surface.sweepDone = false;
+  if (ship.refits && ship.refits.scanner > 0) {
+    const data = surface.nodes.find((n) => n.kind === 'data');
+    if (data) data.revealed = true;
+  }
 }
 
 /**
@@ -120,22 +129,25 @@ export function collectNode(world, ship, log, surface, node) {
   node.revealed = true;
   if (node.kind === 'data') {
     ship.o2 = Math.min(100, ship.o2 + 4);
-    addLog(log, `DATA SHARD RECOVERED — ${site.name}`, LOG_KIND.info);
+    ship.credits += CREDITS_PER_SHARD;
+    addLog(log, `DATA SHARD RECOVERED — +${CREDITS_PER_SHARD} CR`, LOG_KIND.info);
     return 'data';
   }
   if (ship.collected.has(site.id)) return null;
   ship.collected.add(site.id);
   ship.samples += 1;
+  ship.credits += CREDITS_PER_SAMPLE
+    + (site.type === TYPE_CORE ? CREDITS_CORE_BONUS : 0);
   logSampleSecured(log, site);
   if (site.type === TYPE_ICE) {
     ship.o2 = Math.min(100, ship.o2 + ICE_O2_GAIN);
     addLog(log, `ICE MELT HARVESTED — O2 +${ICE_O2_GAIN}`, LOG_KIND.good);
   } else if (site.type === TYPE_RUIN) {
-    ship.fuel = Math.min(FUEL_CAPACITY, ship.fuel + RUIN_FUEL_CACHE);
+    ship.fuel = Math.min(ship.maxFuel, ship.fuel + RUIN_FUEL_CACHE);
     addLog(log, `RUIN CACHE TAPPED — FUEL +${RUIN_FUEL_CACHE}`, LOG_KIND.good);
   } else if (site.type === TYPE_CORE) {
     ship.coreCollected = true;
-    ship.fuel = Math.min(FUEL_CAPACITY, ship.fuel + CORE_FUEL_CACHE);
+    ship.fuel = Math.min(ship.maxFuel, ship.fuel + CORE_FUEL_CACHE);
     addLog(log, `HOLLOW CORE SECURED — CACHE +${CORE_FUEL_CACHE} FUEL`, LOG_KIND.find);
   }
   surface.banner = `SAMPLE SECURED — ${site.type === TYPE_RUIN ? 'RUIN GLYPH' : site.name}`;

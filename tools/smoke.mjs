@@ -195,6 +195,26 @@ try {
   check(staged && staged.fuel === 37 && staged.hull === 82 && staged.o2 === 64 && staged.samples === 5,
     `staging chart state fuel/hull/o2/samples = ${staged?.fuel}/${staged?.hull}/${staged?.o2}/${staged?.samples} (want 37/82/64/5)`);
   check(staged && staged.coreReturn === 41, `coreReturn = ${staged?.coreReturn} (want 41)`);
+  check(staged && staged.credits === 76 && staged.sol === 8,
+    `staging chart credits/sol = ${staged?.credits}/${staged?.sol} (want 76/8)`);
+
+  // 1b. Flight staging: the jump shot is the chase view, mid-burn.
+  await cdp.send('Page.navigate', { url: `http://127.0.0.1:${port}/?shot=jump&seed=20261204` }, sessionId);
+  await waitFor('window.__ready === true', 'flight staging __ready');
+  const stagedFlight = await state();
+  check(stagedFlight && stagedFlight.screen === 'flight',
+    `staging jump screen = ${stagedFlight?.screen} (want flight)`);
+  check(stagedFlight && stagedFlight.fuel === 20 && stagedFlight.sol === 9,
+    `staging flight fuel/sol = ${stagedFlight?.fuel}/${stagedFlight?.sol} (want 20/9)`);
+
+  // 1c. Hollow staging: refits fitted, 70-fuel tank, purse at 127.
+  await cdp.send('Page.navigate', { url: `http://127.0.0.1:${port}/?shot=hollow&seed=20261204` }, sessionId);
+  await waitFor('window.__ready === true', 'hollow staging __ready');
+  const stagedHollow = await state();
+  check(stagedHollow && stagedHollow.maxFuel === 70 && stagedHollow.fuel === 44
+    && stagedHollow.credits === 127 && stagedHollow.sol === 17
+    && stagedHollow.refits.tank === 1 && stagedHollow.refits.scanner === 1,
+    `staging hollow maxFuel/fuel/credits/sol/refits = ${stagedHollow?.maxFuel}/${stagedHollow?.fuel}/${stagedHollow?.credits}/${stagedHollow?.sol}/${JSON.stringify(stagedHollow?.refits)} (want 70/44/127/17/tank1+scanner1)`);
 
   // 2. Live play: launch, select by click, jump, scan.
   await cdp.send('Page.navigate', { url: `http://127.0.0.1:${port}/` }, sessionId);
@@ -212,9 +232,14 @@ try {
   check(now.selectedId === target.id, `click selects ${target.name} (selected=${now.selectedId})`);
 
   await key('Enter', 'Enter');
+  await waitFor('window.__game.screen === "flight"', 'flight screen during jump');
+  now = await state();
+  check(now.screen === 'flight', 'jump flies the chase view');
   await waitFor(`window.__game.siteId === "${target.id}"`, 'arrival after jump');
+  await waitFor('window.__game.screen === "chart"', 'chart after arrival');
   now = await state();
   check(now.jumps === 1 && now.fuel < 60, `jump burns fuel (jumps=${now.jumps}, fuel=${now.fuel})`);
+  check(now.sol === 2, `one jump passes one sol (sol=${now.sol})`);
 
   await key('Space', ' ');
   await waitFor('window.__game.screen === "surface"', 'surface after SPACE');
@@ -224,9 +249,23 @@ try {
   now = await state();
   check(now.samples === 1, `sweep secures the sample (samples=${now.samples})`);
   check(now.logLength >= 4, `discovery log grows (entries=${now.logLength})`);
+  check(now.credits === 12, `sample pays 12 credits (credits=${now.credits})`);
 
   await key('Escape', 'Escape');
   await waitFor('window.__game.screen === "chart"', 'chart after ESC');
+
+  // 3. Dock home and try the refit bay: 12 credits cannot afford a
+  // refit yet, so the purchase is denied and the purse is untouched.
+  await key('KeyD', 'd');
+  await waitFor('window.__game.siteId === "HOME" && window.__game.screen === "chart"', 'docked home');
+  now = await state();
+  check(now.fuel === now.maxFuel, `dock refuels to max (fuel=${now.fuel}/${now.maxFuel})`);
+  const logBefore = now.logLength;
+  await key('Digit3', '3');
+  await new Promise((r) => setTimeout(r, 200));
+  now = await state();
+  check(now.credits === 12 && now.refits.scanner === 0 && now.logLength === logBefore + 1,
+    `unaffordable refit denied (credits=${now.credits}, scanner=${now.refits.scanner}, log ${logBefore}->${now.logLength})`);
 
   const shot = await cdp.send('Page.captureScreenshot', {
     format: 'jpeg', quality: 80,
