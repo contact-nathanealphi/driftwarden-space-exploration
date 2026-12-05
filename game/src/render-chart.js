@@ -312,7 +312,7 @@ function drawHomeStation(ctx, t, staging) {
   ctx.fillText('HOME STATION', x, y + 46);
 }
 
-function drawStorm(ctx, storm, t, staging) {
+function drawStorm(ctx, storm, t, staging, plates = []) {
   const pos = stormPos(storm, t);
   const { x, y } = chartToScreen(pos.x, pos.y);
   const rx = storm.radius * RENDER_SCALE_X;
@@ -354,6 +354,16 @@ function drawStorm(ctx, storm, t, staging) {
   const w = ctx.measureText('ASH STORM').width + 14;
   let ly = y - ry - 12;
   if (ly - 9 < CHART.y + 22) ly = y + ry + 18;
+  // Two storms can park their plates on one shared border; slide this
+  // plate down in 22px steps until it clears every plate already drawn
+  // by at least 4px, so each label keeps its own frame.
+  for (let step = 0; step < 3; step += 1) {
+    const clash = plates.some((p) => Math.abs(p.x - x) < (p.w + w) / 2 + 4
+      && Math.abs(p.ly - ly) < 22);
+    if (!clash) break;
+    ly += 22;
+  }
+  plates.push({ x, w, ly });
   ctx.fillStyle = 'rgba(30, 18, 2, 0.85)';
   ctx.fillRect(x - w / 2, ly - 9, w, 18);
   ctx.strokeStyle = 'rgba(251, 191, 36, 0.5)';
@@ -380,7 +390,7 @@ function orbitSpot(ship, planetR) {
   const sinA = Math.sin(-0.66);
   const rx = ux * cosA - uy * sinA;
   const ry = ux * sinA + uy * cosA;
-  const offset = planetR + 34;
+  const offset = planetR + 44;
   return { x: base.x + rx * offset, y: base.y + ry * offset, offset, base };
 }
 
@@ -692,6 +702,9 @@ const LABEL_SIDE = {
 // Small anchor nudges where a plate would graze a plume or a neighbour.
 const LABEL_NUDGE = {
   'LOW CINDER': { dx: -16, dy: 0 },
+  // The staged jump freezes with the ship beside this plate; slide the
+  // plate right so the hull never covers the name.
+  'HALO ASH': { dx: 40, dy: 0 },
 };
 
 function drawSiteLabel(ctx, site, sx, sy, r, state) {
@@ -713,7 +726,7 @@ function drawSiteLabel(ctx, site, sx, sy, r, state) {
   ctx.font = `${isCore || state.selected ? '800' : '700'} ${isCore ? 16 : 14}px ${FONT_DISPLAY}`;
   const w = ctx.measureText(site.name).width;
   const sub = state.securedHere ? '✓ SECURED' : (isCore && !state.collected ? 'CORE SAMPLE' : null);
-  const pillH = sub ? 34 : 20;
+  const pillH = sub ? 36 : 20;
   // Keep the whole plate inside the chart: flip to the other side of the
   // planet when the radial spot would clip the top or bottom edge.
   if (ay - pillH / 2 < CHART.y + 4) ay = sy + r + 13;
@@ -730,7 +743,7 @@ function drawSiteLabel(ctx, site, sx, sy, r, state) {
   ctx.fillStyle = state.collected ? 'rgba(157, 184, 214, 0.9)' : isCore ? PALETTE.amber : PALETTE.ink;
   ctx.fillText(site.name, textX, sub ? ay - 3 : ay + 5);
   if (sub) {
-    ctx.font = `700 10px ${FONT_DISPLAY}`;
+    ctx.font = `700 11px ${FONT_DISPLAY}`;
     ctx.fillStyle = state.securedHere ? PALETTE.good : PALETTE.hollowRed;
     ctx.fillText(sub, textX, ay + 12);
   }
@@ -797,7 +810,8 @@ export function drawChart(ctx, game) {
   ctx.rect(CHART.x, CHART.y, CHART.w, CHART.h);
   ctx.clip();
   drawRings(ctx, world, t, staging);
-  for (const storm of world.storms) drawStorm(ctx, storm, t, staging);
+  const stormPlates = [];
+  for (const storm of world.storms) drawStorm(ctx, storm, t, staging, stormPlates);
   drawReturnPath(ctx, world, ship, t, staging);
   drawRoute(ctx, world, ship, game.selectedId, t, staging);
   drawJumpCurve(ctx, ship);
@@ -825,7 +839,7 @@ export function drawChart(ctx, game) {
   for (const job of labelJobs) drawSiteLabel(ctx, job.site, job.x, job.y, job.r, job.state);
   drawStreaks(ctx, ship, t);
   const shipSite = world.sites.find((s) => s.id === ship.siteId);
-  drawShip(ctx, ship, t, staging, ship.jump ? 2.05 : 1.65, shipSite ? planetRadius(shipSite) : null);
+  drawShip(ctx, ship, t, staging, ship.jump ? 2.2 : 1.9, shipSite ? planetRadius(shipSite) : null);
   ctx.restore();
   if (game.shake > 0) {
     ctx.fillStyle = 'rgba(251, 113, 133, 0.06)';

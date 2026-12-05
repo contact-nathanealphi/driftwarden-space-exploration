@@ -136,21 +136,21 @@ export function drawLogPanel(ctx, game) {
   ctx.stroke();
 
   const entries = lastEntries(game.log, 6);
-  ctx.font = `600 13px ${FONT_MONO}`;
-  let cy = y + 74;
+  ctx.font = `600 14px ${FONT_MONO}`;
+  let cy = y + 76;
   entries.forEach((entry, i) => {
     const newest = i === entries.length - 1;
     const lines = wrapText(ctx, entry.text, w - 44);
     if (newest) {
       ctx.fillStyle = 'rgba(94, 234, 212, 0.1)';
-      ctx.fillRect(x + 8, cy - 15, w - 16, lines.length * 17 + 8);
+      ctx.fillRect(x + 8, cy - 16, w - 16, lines.length * 19 + 9);
     }
     ctx.fillStyle = LOG_COLORS[entry.kind] ?? PALETTE.inkDim;
     ctx.fillText('›', x + 14, cy);
     lines.forEach((line, li) => {
-      ctx.fillText(line, x + 28, cy + li * 17);
+      ctx.fillText(line, x + 28, cy + li * 19);
     });
-    cy += lines.length * 17 + 13;
+    cy += lines.length * 19 + 13;
   });
 
   // Legend: how to read the current screen at a glance — chart symbols
@@ -161,11 +161,11 @@ export function drawLogPanel(ctx, game) {
   ctx.moveTo(x + 14, ly - 12);
   ctx.lineTo(x + w - 14, ly - 12);
   ctx.stroke();
-  ctx.font = `700 11px ${FONT_DISPLAY}`;
+  ctx.font = `700 12px ${FONT_DISPLAY}`;
   ctx.fillStyle = PALETTE.inkDim;
   const onSurface = game.screen === 'surface' && game.surface;
   ctx.fillText(onSurface ? 'SURFACE KEY' : 'CHART KEY', x + 14, ly + 4);
-  ctx.font = `600 11px ${FONT_MONO}`;
+  ctx.font = `600 12px ${FONT_MONO}`;
   let rows;
   if (onSurface) {
     const surfSite = siteById(game.world, game.surface.siteId);
@@ -192,7 +192,7 @@ export function drawLogPanel(ctx, game) {
   }
   rows.forEach(([text, color], i) => {
     ctx.fillStyle = color;
-    ctx.fillText(text, x + 14, ly + 24 + i * 17);
+    ctx.fillText(text, x + 14, ly + 25 + i * 18);
   });
 }
 

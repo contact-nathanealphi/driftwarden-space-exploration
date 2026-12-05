@@ -35,10 +35,11 @@ function drawSurfaceSky(ctx, game, site) {
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);
   drawSkyStarsOnly(ctx, game);
-  // A huge neighbour planet hanging over the horizon, clear of the log.
-  const px = 845;
-  const py = 195;
-  const pr = 92;
+  // A huge neighbour planet hanging over the horizon, clear of the log
+  // panel and below the discovery banner's band.
+  const px = 860;
+  const py = 320;
+  const pr = 70;
   const pg = ctx.createRadialGradient(px - 40, py - 45, 8, px, py, pr * 1.2);
   pg.addColorStop(0, 'rgba(210, 235, 255, 0.9)');
   pg.addColorStop(0.55, 'rgba(120, 160, 220, 0.55)');
@@ -58,8 +59,8 @@ function drawSurfaceSky(ctx, game, site) {
   ctx.lineWidth = 3;
   ctx.stroke();
   ctx.restore();
-  // Two moons.
-  for (const [mx, my, mr] of [[210, 140, 17], [300, 95, 9]]) {
+  // Two moons, both clear of the header bar and the banner band.
+  for (const [mx, my, mr] of [[215, 175, 17], [305, 150, 9]]) {
     ctx.beginPath();
     ctx.arc(mx, my, mr, 0, Math.PI * 2);
     ctx.fillStyle = 'rgba(215, 232, 250, 0.85)';
@@ -321,13 +322,19 @@ function drawRover(ctx, site, surface, t, staging) {
   ctx.beginPath();
   ctx.arc(16, -47.5, 3, 0, Math.PI * 2);
   ctx.fill();
-  // Sample arm reaching toward the ground.
+  // Sample arm reaching down to the regolith, claw open at the ground.
   ctx.strokeStyle = '#d7ecff';
   ctx.lineWidth = 2.4;
   ctx.beginPath();
   ctx.moveTo(30, -6);
   ctx.lineTo(46, 4);
-  ctx.lineTo(52, 14);
+  ctx.lineTo(53, 17.5);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(53, 17.5);
+  ctx.lineTo(49, 20.5);
+  ctx.moveTo(53, 17.5);
+  ctx.lineTo(57, 20);
   ctx.stroke();
   // Dish.
   ctx.beginPath();

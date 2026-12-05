@@ -52,15 +52,16 @@ function logDockHome(game) {
 }
 
 /**
- * The five-sample story behind the chart shot: three inner samples, a
- * dock, then LOW CINDER and CINDERMERE — five SAMPLE SECURED entries in
- * the six the log panel shows, the newest at the ship's own planet.
+ * The five-sample story behind the chart shot: a dock, then five samples
+ * in survey order. The dock sits second so the log panel's last six
+ * entries always carry all five SAMPLE SECURED lines — in the chart
+ * shot and after the jump shot appends its burn entry.
  */
 function chartLog(game) {
   logOpen(game);
+  logDockHome(game);
   logSample(game, siteNamed(game.world, 'KESTREL SHOAL'));
   logSample(game, siteNamed(game.world, 'PALE LANTERN'));
-  logDockHome(game);
   logSample(game, siteNamed(game.world, 'TERN HAVEN'));
   logSample(game, siteNamed(game.world, 'LOW CINDER'));
   logSample(game, siteNamed(game.world, 'CINDERMERE'));
@@ -95,25 +96,21 @@ function stageJump(game) {
   startJump(game.world, game.ship, game.log, target, SHOT_TIME);
   // The frozen burn is clean: no storm tear in this frame.
   game.ship.jump.storm = null;
-  game.ship.fuel = 31;
-  game.ship.hull = 82;
-  game.ship.o2 = 58;
   game.ship.samples = 5;
-  // Freeze the flight mid-burn with a full drift trail, early enough
-  // that the ship and its plume clear the HALO ASH planet and plate.
+  // Freeze the flight mid-burn with a full drift trail, far enough along
+  // that the ship and its plume have cleared the origin planet's disc.
+  // Fuel and O2 keep the values startJump deducted at ignition, so the
+  // HUD agrees with the burn the log just announced.
   const jump = game.ship.jump;
-  jump.t = 0.38;
+  jump.t = 0.46;
   jump.dur = 1.4;
   for (let i = 0; i < 26; i += 1) {
-    jump.t = 0.38 - i * 0.012;
+    jump.t = 0.46 - i * 0.014;
     updateJump(game.world, game.ship, game.log, 0);
   }
-  jump.t = 0.38;
+  jump.t = 0.46;
   updateJump(game.world, game.ship, game.log, 0);
   game.ship.thrust = 0.95;
-  game.ship.fuel = 31;
-  game.ship.hull = 82;
-  game.ship.o2 = 58;
   game.warning = `ESCAPE RESERVE ${cheapestReturn(game.world, target)}`;
   game.screen = 'chart';
 }
@@ -181,7 +178,7 @@ function stageHollow(game) {
   logSample(game, siteNamed(game.world, 'CINDERMERE'));
   logSample(game, siteNamed(game.world, 'ASHFALL SPIRE'));
   logSample(game, hollow[0]);
-  addLog(game.log, 'ASH STORM ON ROUTE — HULL -8, O2 -6', LOG_KIND.warn);
+  addLog(game.log, 'ASH STORM — HULL −8 · O2 −6', LOG_KIND.warn);
   addLog(game.log, 'HOLLOW CORE SECURED — CACHE +18 FUEL', LOG_KIND.find);
   const back = cheapestReturn(game.world, core.id);
   game.warning = `RETURN BURN ${back} · RESERVE ${game.ship.fuel - back}`;
